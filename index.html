@@ -486,6 +486,12 @@ function machineResult() {
     el("p", {class:"muted"}, "کارمزد، اختلاف خرید و فروش و تورم حساب نشده."));
 }
 function refreshMachine() { const box = $("#result"); if (box) box.replaceChildren(machineResult()); }
+async function calculate() {
+  document.activeElement?.blur();
+  await ensureDate(machine.date ?? base() - 365*DAY);
+  refreshMachine();
+  $("#result")?.scrollIntoView({behavior:"smooth", block:"start"});
+}
 function machineView() {
   const extra = el("select", {"aria-label":"ارز اضافه", onchange:e => { machine.extra = e.target.value; e.target.blur(); refreshMachine(); }},
     el("option", {value:""}, "+ یه ارز دیگه هم مقایسه کن"), MAIN.map(a => el("option", {value:a.key}, a.name)));
@@ -493,10 +499,11 @@ function machineView() {
   return [el("div", {class:"box form"},
       el("h2", {}, "ماشین زمان"),
       el("label", {}, "چقدر پول (تومان)؟"),
-      el("input", {inputmode:"decimal", value:machine.amount, "aria-label":"مبلغ", oninput:e => { machine.amount = e.target.value; refreshMachine(); }}),
+      el("input", {inputmode:"decimal", value:machine.amount, "aria-label":"مبلغ", oninput:e => { machine.amount = e.target.value; refreshMachine(); }, onkeydown:e => { if (e.key === "Enter") calculate(); }}),
       el("label", {}, "کِی خریده بودی؟"),
       datePicker(machine.date ?? base() - 365*DAY, async t => { machine.date = t; document.activeElement?.blur(); render(); await ensureDate(t); refreshMachine(); }),
-      extra),
+      extra,
+      el("button", {type:"button", class:"primary", style:"padding:11px;font-weight:700", onclick:calculate}, "محاسبه کن")),
     el("div", {id:"result"}, machineResult())];
 }
 
