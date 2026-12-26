@@ -879,7 +879,7 @@ addEventListener("resize", () => openKey && drawChart());
 
 /* ---------- accounts ---------- */
 // address of the accounts server; while empty, sign-up stays hidden
-const API = "";
+const API = "https://api.arzino.workers.dev";
 const api = () => window.ARZINO_API || API;
 const session = () => store.get("arzino.s", null);
 const ERRORS = {wrong:"شماره یا رمز اشتباهه.", exists:"با این شماره قبلاً ثبت‌نام شده. «ورود» رو بزن.", locked:"رمز چند بار اشتباه شد؛ ۱۵ دقیقه دیگه امتحان کن.", slow:"تلاش زیاد بود؛ فردا دوباره امتحان کن.", bad:"اطلاعات درست نیست.", code:"این شماره‌ی مدیره؛ کد مدیر رو هم بنویس.", network:"به سرور وصل نشد؛ اینترنت رو چک کن."};
