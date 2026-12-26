@@ -10,7 +10,8 @@ async function setup(db) {
     "CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, phone TEXT UNIQUE NOT NULL, name TEXT NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}', created INTEGER NOT NULL, seen INTEGER NOT NULL, fails INTEGER NOT NULL DEFAULT 0, locked INTEGER NOT NULL DEFAULT 0)",
     "CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user INTEGER NOT NULL, expires INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS visits(day TEXT PRIMARY KEY, n INTEGER NOT NULL)",
-    "CREATE TABLE IF NOT EXISTS hits(k TEXT PRIMARY KEY, n INTEGER NOT NULL)"
+    "CREATE TABLE IF NOT EXISTS hits(k TEXT PRIMARY KEY, n INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, user INTEGER NOT NULL, text TEXT NOT NULL, reply TEXT, created INTEGER NOT NULL)"
   ].map(q => db.prepare(q)));
   ready = true;
 }
@@ -100,8 +101,26 @@ async function handle(req, env) {
     await env.DB.prepare("DELETE FROM sessions WHERE token=?").bind(await sha(token)).run();
     return {ok: true};
   }
+  if (path === "/messages") return {list: (await env.DB.prepare("SELECT id,text,reply,created FROM messages WHERE user=? ORDER BY id DESC LIMIT 20").bind(u.id).all()).results};
+  if (post && path === "/message") {
+    await limit(env, req, "message", 10);
+    const msg = String(body.text || "").trim().slice(0, 1000);
+    if (!msg) throw new Fail(400, "bad");
+    await env.DB.prepare("INSERT INTO messages(user,text,created) VALUES(?,?,?)").bind(u.id, msg, Date.now()).run();
+    return {ok: true};
+  }
+  if (post && path === "/password") {
+    await limit(env, req, "password", 10);
+    if (!isKey(body.old) || !isKey(body.key)) throw new Fail(400, "bad");
+    if (await sha(u.salt + body.old) !== u.hash) throw new Fail(403, "wrong");
+    const salt = rand(16);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE users SET salt=?, hash=? WHERE id=?").bind(salt, await sha(salt + body.key), u.id),
+      env.DB.prepare("DELETE FROM sessions WHERE user=? AND token<>?").bind(u.id, await sha(token))]);
+    return {ok: true};
+  }
   if (post && path === "/delete") {
-    await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user=?").bind(u.id), env.DB.prepare("DELETE FROM users WHERE id=?").bind(u.id)]);
+    await env.DB.batch([env.DB.prepare("DELETE FROM messages WHERE user=?").bind(u.id), env.DB.prepare("DELETE FROM sessions WHERE user=?").bind(u.id), env.DB.prepare("DELETE FROM users WHERE id=?").bind(u.id)]);
     return {ok: true};
   }
 
@@ -114,10 +133,17 @@ async function handle(req, env) {
       .bind(tehranDay(Date.now()), since).first();
     return {count: count.n, visits, users};
   }
+  if (path === "/admin/messages") return {list: (await env.DB.prepare("SELECT m.id,m.text,m.reply,m.created,u.name,u.phone FROM messages m JOIN users u ON u.id=m.user ORDER BY (m.reply IS NOT NULL), m.id DESC LIMIT 100").all()).results};
+  if (post && path === "/admin/reply") {
+    const reply = String(body.reply || "").trim().slice(0, 1000);
+    if (!reply) throw new Fail(400, "bad");
+    await env.DB.prepare("UPDATE messages SET reply=? WHERE id=?").bind(reply, Number(body.id) || 0).run();
+    return {ok: true};
+  }
   const target = post && await env.DB.prepare("SELECT * FROM users WHERE id=?").bind(Number(body.id) || 0).first();
   if (!target || target.id === u.id) throw new Fail(400, "bad");
   if (path === "/admin/delete") {
-    await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE user=?").bind(target.id), env.DB.prepare("DELETE FROM users WHERE id=?").bind(target.id)]);
+    await env.DB.batch([env.DB.prepare("DELETE FROM messages WHERE user=?").bind(target.id), env.DB.prepare("DELETE FROM sessions WHERE user=?").bind(target.id), env.DB.prepare("DELETE FROM users WHERE id=?").bind(target.id)]);
     return {ok: true};
   }
   if (path === "/admin/reset") {
