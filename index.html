@@ -124,6 +124,11 @@ button{transition:transform .12s,background-color .2s}button:active{transform:sc
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}
 @keyframes draw{from{stroke-dashoffset:600}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#account{display:flex;align-items:center;gap:6px;max-width:130px;overflow:hidden;white-space:nowrap;margin-inline-start:auto}
+#account[hidden]{display:none}#account svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@media (max-width:520px){#account span{display:none}#refresh span{display:none}}
+#acc{width:min(520px,94vw)}.wallet input{width:100%}
+.user{border-top:1px solid var(--line);padding:10px 0;display:flex;flex-direction:column;gap:6px}
 </style>
 </head>
 <body>
@@ -134,6 +139,7 @@ button{transition:transform .12s,background-color .2s}button:active{transform:sc
       <div><h1>ارزینو</h1><div class="muted" id="updated"></div></div>
     </div>
     <nav id="tabs" aria-label="بخش‌ها"></nav>
+    <button id="account" hidden></button>
     <button id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"/></svg><span>به‌روزرسانی</span></button>
   </header>
   <main id="view"></main>
@@ -141,6 +147,7 @@ button{transition:transform .12s,background-color .2s}button:active{transform:sc
 </div>
 <div id="toast" role="status"></div>
 <dialog id="detail"></dialog>
+<dialog id="acc"></dialog>
 
 <script>
 "use strict";
@@ -193,9 +200,10 @@ const parseNum = s => {
   const t = String(s).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 1776).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[,٬،\s]/g, "").replace("٫", ".");
   return t === "" ? NaN : Number(t);
 };
+const SYNCED = ["rasad.h2", "rasad.fav", "rasad.w"];
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); if (SYNCED.includes(k)) queueSync(); return true; } catch { return false; } }
 };
 
 /* ---------- data ---------- */
@@ -559,6 +567,25 @@ function currentInfo(key) {
   const end = pts.at(-1);
   return {a, pts, now:end.c, d1:priceAt(pts, end.t - DAY), d365:priceAt(pts, end.t - 365*DAY)};
 }
+const wallet = () => { const w = store.get("rasad.w", {}); return {usd: w && w.usd > 0 ? w.usd : 0, irt: w && w.irt > 0 ? w.irt : 0}; };
+const signed = x => num((x > 0 ? "+" : "") + fmt(x), tone(x));
+function walletResult() {
+  const w = wallet(), c = currentInfo("usd"), box = el("div", {id:"wallet-result"});
+  if (!c.now || !c.d1 || !(w.usd || w.irt)) return box;
+  if (w.usd) box.append(el("div", {class:"box"}, el("b", {}, num(fa(w.usd, 2)), " دلارت"), el("div", {class:"big"}, toman(w.usd*c.now)),
+    el("div", {}, "دیروز: ", toman(w.usd*c.d1)), el("div", {}, "تغییر از دیروز: ", signed(w.usd*(c.now-c.d1)), " تومان (", pct(change(c.now, c.d1)), ")")));
+  if (w.irt) box.append(el("div", {class:"box"}, el("b", {}, num(fmt(w.irt)), " تومنت"), el("div", {class:"big"}, num(fa(w.irt/c.now, 2)), " دلار"),
+    el("div", {}, "دیروز: ", num(fa(w.irt/c.d1, 2)), " دلار"), el("div", {}, "تغییر از دیروز: ", num((c.d1 > c.now ? "+" : "") + fa(w.irt/c.now - w.irt/c.d1, 2), tone(c.d1 - c.now)), " دلار (", pct(change(c.d1, c.now)), ")")));
+  return box;
+}
+function walletBox() {
+  const w = wallet();
+  const field = (key, label) => [el("label", {}, label), el("input", {inputmode:"decimal", "aria-label":label, placeholder:"۰", value:w[key] ? fa(w[key], 2) : "", oninput:e => {
+    const v = parseNum(e.target.value); store.set("rasad.w", {...wallet(), [key]: v > 0 ? v : 0}); $("#wallet-result").replaceWith(walletResult()); }})];
+  return el("div", {class:"box wallet"}, el("h2", {}, "موجودی آزمایشی"),
+    el("p", {class:"muted"}, "پول واقعی نیست. یه عدد بنویس تا ببینی نسبت به دیروز چقدر فرق کرده."),
+    field("usd", "چند دلار داری؟"), field("irt", "چند تومن داری؟"), walletResult());
+}
 function mineView() {
   const list = holdings();
   let value = 0, cost = 0, valueWithCost = 0, dayDelta = 0, missing = 0;
@@ -608,8 +635,8 @@ function mineView() {
     el("label", {}, "کِی خریدی؟"), datePicker(when, async t => { draft.date = t; document.activeElement?.blur(); render(); await ensureDate(t); render(); }, true),
     el("label", {}, "قیمت خرید هر واحد (خالی بذاری، قیمت همون روز)"), price,
     el("button", {type:"submit", class:"primary"}, "ثبت کن"), note ? el("div", {class:"muted", role:"status"}, note) : null);
-  return [total, ...cards, el("div", {class:"box"}, el("h2", {}, "ثبت خرید"), form,
-    el("p", {class:"muted"}, "ثبت‌نام لازم نیست؛ فقط روی همین مرورگر ذخیره می‌شه."))];
+  return [walletBox(), total, ...cards, el("div", {class:"box"}, el("h2", {}, "ثبت خرید"), form,
+    el("p", {class:"muted"}, session() ? "توی حسابت ذخیره می‌شه." : "بدون ثبت‌نام، فقط روی همین مرورگر ذخیره می‌شه."))];
 }
 
 /* ---------- likely range ---------- */
@@ -849,6 +876,142 @@ $("#refresh").onclick = async () => {
 };
 $("#detail").addEventListener("close", () => openKey = null);
 addEventListener("resize", () => openKey && drawChart());
+
+/* ---------- accounts ---------- */
+// address of the accounts server; while empty, sign-up stays hidden
+const API = "";
+const api = () => window.ARZINO_API || API;
+const session = () => store.get("arzino.s", null);
+const ERRORS = {wrong:"شماره یا رمز اشتباهه.", exists:"با این شماره قبلاً ثبت‌نام شده. «ورود» رو بزن.", locked:"رمز چند بار اشتباه شد؛ ۱۵ دقیقه دیگه امتحان کن.", slow:"تلاش زیاد بود؛ فردا دوباره امتحان کن.", bad:"اطلاعات درست نیست.", code:"این شماره‌ی مدیره؛ کد مدیر رو هم بنویس.", network:"به سرور وصل نشد؛ اینترنت رو چک کن."};
+async function call(path, body) {
+  const c = new AbortController(), timer = setTimeout(() => c.abort(), 15000), t = session()?.token;
+  let r, j;
+  try {
+    r = await fetch(api() + path, {method: body ? "POST" : "GET", signal: c.signal, cache: "no-store",
+      headers: {...(t ? {Authorization: "Bearer " + t} : {}), ...(body ? {"Content-Type": "application/json"} : {})}, body: body ? JSON.stringify(body) : undefined});
+    j = await r.json();
+  } catch { throw new Error("network"); } finally { clearTimeout(timer); }
+  if (!r.ok) { if (j.error === "login") signOut(); throw new Error(j.error); }
+  return j;
+}
+// the password never leaves the browser; only this slow-to-guess key does
+async function deriveKey(phone, password) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt:new TextEncoder().encode("arzino:" + phone), iterations:200000}, base, 256);
+  return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+const localData = () => ({h: holdings(), fav: favs(), w: wallet()});
+const putLocal = d => { try { localStorage.setItem("rasad.h2", JSON.stringify(d.h || [])); localStorage.setItem("rasad.fav", JSON.stringify(d.fav || [])); localStorage.setItem("rasad.w", JSON.stringify(d.w || {})); } catch {} };
+let syncTimer;
+function queueSync() {
+  if (!api() || !session()) return;
+  try { localStorage.setItem("arzino.dirty", "1"); } catch {}
+  clearTimeout(syncTimer); syncTimer = setTimeout(pushData, 700);
+}
+async function pushData() {
+  try { await call("/data", {data: localData()}); localStorage.removeItem("arzino.dirty"); }
+  catch { toast("هنوز توی حسابت ذخیره نشده؛ دفعه‌ی بعد دوباره امتحان می‌شه"); }
+}
+function signOut() {
+  try { ["arzino.s", "arzino.dirty", ...SYNCED].forEach(k => localStorage.removeItem(k)); } catch {}
+  clearTimeout(syncTimer); drawAccountButton(); render();
+}
+async function signedIn(res) {
+  // things entered before signing in are added to the account
+  const mine = localData(), theirs = res.data || {};
+  const data = {h: [...(theirs.h || []), ...mine.h], fav: [...new Set([...(theirs.fav || []), ...mine.fav])], w: mine.w.usd || mine.w.irt ? mine.w : theirs.w || {}};
+  localStorage.setItem("arzino.s", JSON.stringify({token: res.token, name: res.name, phone: res.phone, admin: res.admin}));
+  putLocal(data); queueSync(); drawAccountButton(); render();
+}
+function drawAccountButton() {
+  const b = $("#account"), s = session();
+  b.hidden = !api();
+  b.replaceChildren(html('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg>'), el("span", {}, s ? s.name : "ورود / ثبت‌نام"));
+  b.setAttribute("aria-label", s ? "پنل من" : "ورود / ثبت‌نام");
+}
+let mode = "login", stats = null;
+const closeButton = () => el("button", {type:"button", onclick:() => $("#acc").close()}, "بستن");
+function drawAccount(message = "") {
+  const dlg = $("#acc"), s = session();
+  if (s) return drawPanel(s, message);
+  const reg = mode === "register";
+  const name = el("input", {autocomplete:"name", maxlength:40, "aria-label":"اسم"});
+  const phone = el("input", {type:"tel", inputmode:"numeric", autocomplete:"username", "aria-label":"شماره موبایل", placeholder:"۰۹۱۲۱۲۳۴۵۶۷", dir:"ltr"});
+  const pass = el("input", {type:"password", autocomplete:reg ? "new-password" : "current-password", "aria-label":"رمز", dir:"ltr"});
+  const code = el("input", {type:"password", "aria-label":"کد مدیر", dir:"ltr"});
+  const codeRow = el("div", {hidden:true}, el("label", {}, "کد مدیر"), code);
+  const note = el("div", {class:"down", role:"status"}, message);
+  const submit = el("button", {type:"submit", class:"primary"}, reg ? "ثبت‌نام" : "ورود");
+  dlg.replaceChildren(
+    el("div", {class:"row"}, el("h2", {}, reg ? "ثبت‌نام" : "ورود"), closeButton()),
+    el("div", {class:"chips"}, [["login","ورود"],["register","ثبت‌نام"]].map(([m,t]) => el("button", {type:"button", "aria-pressed":String(m === mode), onclick:() => { mode = m; drawAccount(); }}, t))),
+    el("form", {onsubmit:async e => {
+        e.preventDefault();
+        let p = phone.value.replace(/[۰-۹]/g, c => c.charCodeAt(0) - 1776).replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[\s-]/g, "").replace(/^(\+98|0098)/, "0");
+        if (reg && !name.value.trim()) return note.textContent = "اسمت رو بنویس.";
+        if (!/^09\d{9}$/.test(p)) return note.textContent = "شماره باید مثل ۰۹۱۲۱۲۳۴۵۶۷ باشه.";
+        if (pass.value.length < 8) return note.textContent = "رمز حداقل ۸ حرف یا عدد باشه.";
+        submit.disabled = true; note.textContent = "یه لحظه…";
+        try {
+          const key = await deriveKey(p, pass.value);
+          await signedIn(await call(reg ? "/register" : "/login", {phone:p, key, name:name.value, code:code.value}));
+          drawAccount(); toast("✓ خوش اومدی");
+        } catch (err) { if (err.message === "code") codeRow.hidden = false; note.textContent = ERRORS[err.message] || "نشد؛ دوباره امتحان کن."; submit.disabled = false; }
+      }},
+      reg ? [el("label", {}, "اسمت"), name] : null,
+      el("label", {}, "شماره موبایل"), phone,
+      el("label", {}, "رمز"), pass, codeRow, submit, note),
+    el("p", {class:"muted"}, reg ? "اسم و شماره‌ات رو مدیر سایت می‌بینه. رمز بانکی یا رمز جاهای دیگه‌ات رو اینجا نذار." : "رمزت رو فراموش کردی؟ به مدیر سایت بگو تا رمز جدید بده."));
+}
+function drawPanel(s, message) {
+  const dlg = $("#acc");
+  dlg.replaceChildren(
+    el("div", {class:"row"}, el("h2", {}, "سلام " + s.name), closeButton()),
+    el("div", {class:"muted"}, num(s.phone)),
+    message ? el("div", {class:"box", role:"status"}, message) : "",
+    el("div", {class:"chips"},
+      el("button", {class:"primary", onclick:() => { dlg.close(); go("mine"); }}, "دارایی و موجودی من"),
+      el("button", {onclick:async () => { await pushData(); await call("/logout", {}).catch(() => {}); signOut(); dlg.close(); toast("خارج شدی"); }}, "خروج"),
+      !s.admin ? el("button", {onclick:async () => { if (!confirm("حسابت و همه‌ی اطلاعاتش پاک بشه؟")) return; try { await call("/delete", {}); signOut(); dlg.close(); toast("حساب پاک شد"); } catch (e) { drawAccount(ERRORS[e.message] || "پاک نشد."); } }}, "حذف حساب") : null),
+    s.admin ? adminBox() : "");
+}
+function adminBox() {
+  const box = el("div", {class:"box"}, el("h2", {}, "پنل مدیریت"));
+  const load = async () => { try { stats = await call("/admin/stats"); fill(); } catch (e) { box.append(el("div", {class:"down"}, ERRORS[e.message] || "آمار دریافت نشد.")); } };
+  const when = t => showDay(dayOf(t));
+  const act = async (path, body, done) => { try { await call(path, body); drawAccount(done); } catch (e) { drawAccount(ERRORS[e.message] || "انجام نشد."); } };
+  const fill = () => box.append(
+    el("div", {}, "بازدید امروز: ", num(fa(stats.visits.today))),
+    el("div", {}, "بازدید ۷ روز: ", num(fa(stats.visits.week))),
+    el("div", {}, "کل بازدید: ", num(fa(stats.visits.total))),
+    el("div", {}, "تعداد ثبت‌نام: ", num(fa(stats.count))),
+    ...stats.users.map(u => el("div", {class:"user"}, el("b", {}, u.name), el("div", {}, num(u.phone)),
+      el("div", {class:"muted"}, "ثبت‌نام: " + when(u.created) + " • آخرین حضور: " + when(u.seen)),
+      u.phone !== session().phone ? el("div", {class:"chips"},
+        el("button", {onclick:async () => {
+          if (!confirm("برای " + u.name + " رمز جدید ساخته بشه؟")) return;
+          const pw = [...crypto.getRandomValues(new Uint32Array(8))].map(x => "23456789abcdefghjkmnpqrstuvwxyz"[x % 31]).join("");
+          await act("/admin/reset", {id:u.id, key:await deriveKey(u.phone, pw)}, "رمز جدید " + u.name + ": " + pw);
+        }}, "رمز جدید"),
+        el("button", {onclick:() => { if (confirm("حساب " + u.name + " پاک بشه؟")) act("/admin/delete", {id:u.id}, "پاک شد."); }}, "حذف")) : null)));
+  load();
+  return box;
+}
+$("#account").onclick = () => { mode = "login"; drawAccount(); $("#acc").showModal(); };
+async function startAccounts() {
+  drawAccountButton();
+  if (!api()) return;
+  const day = String(today());
+  if (store.get("arzino.v", "") !== day) call("/visit", {}).then(() => store.set("arzino.v", day)).catch(() => {});
+  if (!session()) return;
+  try {
+    if (localStorage.getItem("arzino.dirty")) await pushData();
+    const me = await call("/me");
+    if (!localStorage.getItem("arzino.dirty")) putLocal(me.data);
+    render();
+  } catch {}
+}
+startAccounts();
 loadAll().then(animate);
 </script>
 </body>
