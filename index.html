@@ -20,7 +20,7 @@ button,select,input{font:inherit;color:inherit;background:var(--card);border:1px
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 button[aria-pressed=true],button.primary{background:var(--ink);border-color:var(--ink);color:#fff}
-#tabs{position:fixed;inset-inline:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+#tabs{position:fixed;inset-inline:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
 #tabs button{border:0;background:none;display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--ink2);padding:2px}
 #tabs button[aria-current]{color:var(--ink);font-weight:800}
 #tabs svg{width:48px;height:28px;padding:4px 14px;border-radius:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -73,6 +73,8 @@ form,.form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .box.form{margin-top:0}
 label{font-size:13px;color:var(--ink2)}
 .narrow{max-width:640px;margin-inline:auto}
+.field{display:flex;align-items:center;gap:8px}.field label{width:28px}.field select{flex:1}
+.card-preview{display:block;width:100%;max-width:360px;margin:10px auto;border-radius:14px;border:1px solid var(--line)}
 .item-name .muted{display:block;font-size:12px;white-space:nowrap}
 @media (max-width:520px){.item-main{gap:8px}.item-main .spark{width:42px}.item-price{min-width:68px}.medal{width:36px;height:36px}.star{padding:8px}}
 @media (max-width:374px){.item-main .spark{display:none}}
@@ -115,7 +117,7 @@ const CRYPTO = [["BTC","بیت‌کوین","bitcoin"],["ETH","اتریوم","eth
 const MAIN = [...FIAT, ...GOLD, ...CRYPTO];
 let OTHERS = [];
 const find = key => MAIN.find(a => a.key === key) || OTHERS.find(a => a.key === key);
-const TABS = [["home","خانه","M4 11.5 12 5l8 6.5M6 10v9h12v-9"],["market","بازارها","M5 19v-8M12 19V5M19 19v-6"],["time","ماشین زمان","M12 8v4l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z"],["mine","دارایی من","M17 7H5a1 1 0 0 1 0-2h11M4 6v12a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-2M16 13h.01"]];
+const TABS = [["home","خانه","M4 11.5 12 5l8 6.5M6 10v9h12v-9"],["market","بازارها","M5 19v-8M12 19V5M19 19v-6"],["convert","تبدیل","M7 7h12l-3-3M17 17H5l3 3"],["time","ماشین زمان","M12 8v4l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z"],["mine","دارایی من","M17 7H5a1 1 0 0 1 0-2h11M4 6v12a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-2M16 13h.01"]];
 
 const raw = {}, years = {}, cryptoUsd = {}, cache = new Map();
 let nav = {}, tab = "home", cat = "fiat", showAll = false, range = 90, openKey = null, ratesState = "loading", search = "";
@@ -418,6 +420,7 @@ function homeView() {
       mine.length ? board("علاقه‌مندی‌های من", mine.map(itemRow), "تومان") : el("div", {class:"box muted"}, "توی «بازارها» ستاره‌ی ☆ هر ارز رو بزن تا اینجا بیاد.")),
     el("div", {},
       el("section", {class:"box"}, el("h2", {}, "دلار در گذشته"), historyTable(r)),
+      bubbles(),
       board("بیشترین رشد از دیروز", top(1), "تومان"),
       board("بیشترین ریزش از دیروز", top(-1), "تومان")))];
 }
@@ -432,7 +435,7 @@ function marketResults() {
     const hits = [...MAIN, ...OTHERS].filter(a => norm(a.name).includes(q) || (a.code || a.key).toLowerCase().includes(q));
     return hits.length ? [board("نتیجه‌ی جستجو", hits.map(itemRow), "تومان")] : [el("div", {class:"box muted"}, "پیدا نشد. اسم فارسی یا کد سه‌حرفی ارز رو بنویس، مثلاً PKR.")];
   }
-  if (cat === "gold") { loadGold18(); return [el("div", {class:"narrow"}, board("طلا و سکه", GOLD.map(itemRow), "تومان"))]; }
+  if (cat === "gold") { loadGold18(); return [el("div", {class:"narrow"}, bubbles(), board("طلا و سکه", GOLD.map(itemRow), "تومان"))]; }
   if (cat === "crypto") return [el("p", {class:"muted"}, "قیمت تومانی = قیمت دلاری × قیمت دلار همون روز."), el("div", {class:"narrow"}, board("کریپتو", CRYPTO.map(itemRow), "تومان"))];
   const more = OTHERS.length > 10 ? el("button", {style:"width:100%;margin-bottom:14px", onclick:() => { showAll = !showAll; document.activeElement?.blur(); render(); }}, showAll ? "بستن فهرست" : `نمایش همه‌ی ${fa(OTHERS.length)} ارز دیگه`) : null;
   return [el("div", {class:"boards"},
@@ -467,13 +470,13 @@ function datePicker(value, onPick, withToday) {
 /* ---------- time machine ---------- */
 const machine = {amount:"۱۰۰٬۰۰۰٬۰۰۰", date:null, extra:""};
 function machineResult() {
-  const money = parseNum(machine.amount), date = machine.date ?? base() - 365*DAY;
-  if (!(money > 0)) return el("div", {class:"box muted"}, "یه مبلغ به تومان بنویس.");
+  const money_ = parseNum(machine.amount), date = machine.date ?? base() - 365*DAY;
+  if (!(money_ > 0)) return el("div", {class:"box muted"}, "یه مبلغ به تومان بنویس.");
   const keys = [...new Set(["usd","eur","aed","emami1","azadi1_4","BTC", machine.extra].filter(Boolean))];
   const rows = keys.map(key => {
     const pts = series(key); if (!pts.length) return null;
     const then = priceAt(pts, date), now = pts.at(-1).c;
-    return then === null ? null : {a:find(key), then, value:money/then*now, qty:money/then};
+    return then === null ? null : {a:find(key), then, value:money_/then*now, qty:money_/then};
   }).filter(Boolean).sort((x,y) => y.value - x.value);
   if (!rows.length) return el("div", {class:"box muted"}, "برای این تاریخ داده‌ای در دسترس نیست (شاید هنوز در حال دریافته).");
   return el("div", {class:"box"},
@@ -481,9 +484,10 @@ function machineResult() {
     rows.map((r,i) => el("div", {style:"padding:8px 0;border-bottom:1px solid var(--grid)"},
       el("div", {class:"row"}, el("b", {}, r.a.name), i === 0 && rows.length > 1 ? el("span", {class:"badge up"}, "★ بیشترین") : null),
       el("div", {}, "الان داشتی: ", toman(r.value)),
-      el("div", {}, r.value >= money ? "سود: " : "ضرر: ", num(fmt(Math.abs(r.value - money)), tone(r.value - money)), " تومان (", pct(change(r.value, money)), ")"),
+      el("div", {}, r.value >= money_ ? "سود: " : "ضرر: ", num(fmt(Math.abs(r.value - money_)), tone(r.value - money_)), " تومان (", pct(change(r.value, money_)), ")"),
       el("div", {class:"muted"}, "قیمت اون روز " , num(fmt(r.then)), " • مقدار ", num(fa(r.qty, r.qty < 10 ? 6 : 2))))),
-    el("p", {class:"muted"}, "کارمزد، اختلاف خرید و فروش و تورم حساب نشده."));
+    el("p", {class:"muted"}, "کارمزد، اختلاف خرید و فروش و تورم حساب نشده."),
+    shareBox(date, money_, rows));
 }
 function refreshMachine() { const box = $("#result"); if (box) box.replaceChildren(machineResult()); }
 async function calculate() {
@@ -570,6 +574,101 @@ function mineView() {
     el("p", {class:"muted"}, "ثبت‌نام لازم نیست؛ فقط روی همین مرورگر ذخیره می‌شه."))];
 }
 
+/* ---------- converter ---------- */
+const conv = {amount:"۱۰۰", from:"usd", to:"toman"};
+const unitName = k => k === "toman" ? "تومان" : k === "gold18" ? "گرم طلای ۱۸ عیار" : find(k)?.name || k;
+function unitPrice(k) {
+  if (k === "toman") return 1;
+  const a = find(k); if (!a) return null;
+  if (a.group === "other") return a.price;
+  return series(k).at(-1)?.c ?? null;
+}
+function convOutput() {
+  const n = parseNum(conv.amount), a = unitPrice(conv.from), b = unitPrice(conv.to);
+  if (!(n > 0)) return el("div", {class:"muted"}, "یه عدد بنویس.");
+  if (!a || !b) return el("div", {class:"muted"}, "قیمت این مورد هنوز دریافت نشده.");
+  const out = n*a/b;
+  return el("div", {}, el("div", {class:"muted"}, num(fa(n, 8)), " " + unitName(conv.from) + " می‌شه"),
+    el("div", {class:"big"}, num(out < .01 ? out.toLocaleString("fa-IR", {maximumSignificantDigits:3}) : fa(out, out >= 1000 ? 0 : out >= 1 ? 2 : 4))), el("div", {}, unitName(conv.to)),
+    el("div", {class:"muted"}, "با قیمت آخرین روز؛ کارمزد و اختلاف خرید و فروش حساب نشده."));
+}
+function refreshConv() { $("#conv-out")?.replaceChildren(convOutput()); }
+function convertView() {
+  loadGold18();
+  const picker = (label, key) => {
+    const sel = el("select", {"aria-label":label, onchange:e => { conv[key] = e.target.value; e.target.blur(); refreshConv(); }},
+      el("option", {value:"toman"}, "تومان"),
+      [["ارزها",FIAT],["طلا و سکه",GOLD],["کریپتو",CRYPTO],["بقیه‌ی ارزها",OTHERS]].map(([l,items]) => el("optgroup", {label:l}, items.map(a => el("option", {value:a.key}, a.name)))));
+    sel.value = conv[key]; return sel;
+  };
+  const from = picker("از", "from"), to = picker("به", "to");
+  const preset = (text, amount, f, t) => el("button", {type:"button", onclick:() => { Object.assign(conv, {amount, from:f, to:t}); document.activeElement?.blur(); render(); }}, text);
+  return [el("div", {class:"box form"}, el("h2", {}, "تبدیل ارز"),
+      el("label", {}, "مقدار"),
+      el("input", {inputmode:"decimal", "aria-label":"مقدار تبدیل", value:conv.amount, oninput:e => { conv.amount = e.target.value; refreshConv(); }}),
+      el("div", {class:"field"}, el("label", {}, "از"), from), el("div", {class:"field"}, el("label", {}, "به"), to),
+      el("button", {type:"button", onclick:() => { [conv.from, conv.to] = [conv.to, conv.from]; document.activeElement?.blur(); render(); }}, "⇅ جابه‌جا کن"),
+      el("div", {class:"chips"}, preset("۵۰۰ درهم", "۵۰۰", "aed", "toman"), preset("با ۲۰ میلیون چقدر طلا؟", "۲۰٬۰۰۰٬۰۰۰", "toman", "gold18"), preset("۱۰۰ دلار", "۱۰۰", "usd", "toman"))),
+    el("div", {class:"box", id:"conv-out"}, convOutput())];
+}
+
+/* ---------- coin premium ---------- */
+// every coin is 900 fine; 18k gold is 750 fine
+const COINS = [["emami1",8.133],["azadi1",8.133],["azadi1_2",4.066],["azadi1_4",2.033],["azadi1g",1.01]];
+function bubbles() {
+  const gold = series("gold18").at(-1);
+  const rows = COINS.map(([key, grams]) => {
+    const coin = series(key).at(-1);
+    if (!gold || !coin || Math.abs(coin.t - gold.t) > 2*DAY) return null;
+    const value = grams * .9/.75 * gold.c;
+    return el("tr", {}, el("td", {}, find(key).name), el("td", {}, money(coin.c)), el("td", {}, money(value)),
+      el("td", {}, money(coin.c - value), el("div", {class:"muted"}, num(fa(change(coin.c, value), 1) + "٪"))));
+  }).filter(Boolean);
+  return el("section", {class:"box"}, el("h2", {}, "حباب سکه"),
+    rows.length ? el("table", {}, el("tr", {}, ["سکه","قیمت بازار","ارزش طلاش","حباب"].map(t => el("th", {}, t))), rows) : el("div", {class:"muted"}, "قیمت طلا هنوز دریافت نشده."),
+    el("p", {class:"muted"}, "حباب = قیمت سکه منهای ارزش طلای خالصش با قیمت طلای ۱۸ عیار همون روز. اجرت ضرب حساب نشده."));
+}
+
+/* ---------- share card ---------- */
+const SITE = "amiralisaadatzade.github.io/rasad";
+async function makeCard(holder, date, amount, rows) {
+  await Promise.all(["400","800"].map(w => document.fonts.load(`${w} 40px Vazirmatn`, "رصد ۱۲۳"))).catch(() => {});
+  const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
+  const g = c.getContext("2d");
+  const text = (t, x, y, size, color, weight = 400, align = "right") => {
+    g.font = `${weight} ${size}px Vazirmatn, Tahoma, sans-serif`; g.fillStyle = color; g.textAlign = align; g.direction = "rtl"; g.fillText(t, x, y, 920);
+  };
+  g.fillStyle = "#f5f6fa"; g.fillRect(0,0,1080,1350);
+  g.fillStyle = "#122a56"; g.fillRect(0,0,1080,330);
+  g.fillStyle = "#b08429"; g.fillRect(0,330,1080,8);
+  text("رصد ارز", 1000, 100, 46, "#efd08a", 800);
+  text("اگه " + showDay(date), 1000, 190, 50, "#fff");
+  text(short(amount) + " تومان خریده بودم…", 1000, 275, 58, "#fff", 800);
+  rows.slice(0,5).forEach((r,i) => {
+    const y = 385 + i*165;
+    g.fillStyle = "#fff"; g.fillRect(50,y,980,145);
+    text(r.a.name, 990, y+62, 42, "#122a56", 800);
+    text("الان: " + short(r.value) + " تومان", 990, y+118, 34, "#5f6b85");
+    const d = change(r.value, amount);
+    g.font = "800 46px Vazirmatn, Tahoma, sans-serif"; g.fillStyle = d >= 0 ? "#0b7a43" : "#bb2d29"; g.textAlign = "left"; g.direction = "ltr";
+    g.fillText((d > 0 ? "+" : "") + fa(d,1) + "٪", 90, y+90);
+  });
+  text("تو هم حساب کن:", 540, 1250, 34, "#5f6b85", 400, "center");
+  g.font = "800 38px Vazirmatn, Tahoma, sans-serif"; g.fillStyle = "#122a56"; g.textAlign = "center"; g.direction = "ltr"; g.fillText(SITE, 540, 1305);
+  const blob = await new Promise(res => c.toBlob(res, "image/png"));
+  if (!blob) return;
+  const url = URL.createObjectURL(blob), file = new File([blob], "rasad.png", {type:"image/png"});
+  const canShare = navigator.canShare?.({files:[file]});
+  holder.replaceChildren(el("img", {class:"card-preview", src:url, alt:"کارت نتیجه‌ی ماشین زمان"}),
+    el("div", {class:"chips"},
+      canShare ? el("button", {type:"button", class:"primary", onclick:() => navigator.share({files:[file], text:"https://" + SITE + "/"}).catch(() => {})}, "بفرست برای دوستت") : null,
+      el("a", {href:url, download:"rasad.png"}, el("button", {type:"button", class:canShare ? null : "primary"}, "دانلود عکس"))));
+}
+function shareBox(date, amount, rows) {
+  const holder = el("div", {});
+  return el("div", {}, el("button", {type:"button", class:"primary", style:"width:100%;padding:11px", onclick:() => makeCard(holder, date, amount, rows)}, "ساخت کارت اشتراک‌گذاری"), holder);
+}
+
 /* ---------- render ---------- */
 function render() {
   $("#tabs").replaceChildren(...TABS.map(([k,t,icon]) => el("button", {"aria-current":k === tab ? "page" : null, onclick:() => go(k)},
@@ -578,11 +677,11 @@ function render() {
   $("#updated").textContent = usd.length ? "آخرین قیمت دلار: " + showDay(usd.at(-1).t) : ratesState === "failed" ? "داده‌ای دریافت نشد" : "در حال دریافت…";
   // don't rebuild the page under someone who is typing
   if (document.activeElement?.matches("#view input, #view select")) {
-    refreshMachine();
+    refreshMachine(); refreshConv();
     $("#results")?.replaceChildren(...marketResults().filter(Boolean));
     return;
   }
-  const nodes = tab === "home" ? homeView() : tab === "market" ? marketView() : [el("div", {class:"narrow"}, tab === "time" ? machineView() : mineView())];
+  const nodes = tab === "home" ? homeView() : tab === "market" ? marketView() : [el("div", {class:"narrow"}, tab === "time" ? machineView() : tab === "convert" ? convertView() : mineView())];
   $("#view").replaceChildren(...nodes.filter(Boolean));
 }
 
