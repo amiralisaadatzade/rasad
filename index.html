@@ -970,7 +970,7 @@ function drawAccount(message = "") {
     el("p", {class:"muted"}, reg ? "اسم و شماره‌ات رو مدیر سایت می‌بینه. رمز بانکی یا رمز جاهای دیگه‌ات رو اینجا نذار." : "رمزت رو فراموش کردی؟ به مدیر سایت بگو تا رمز جدید بده."));
 }
 // what the owner wants shown under "support"; empty ones stay hidden
-const CONTACT = [["تلفن", "", v => "tel:" + v], ["تلگرام", "", v => "https://t.me/" + v], ["واتساپ", "", v => "https://wa.me/" + v], ["اینستاگرام", "", v => "https://instagram.com/" + v], ["آدرس", ""], ["ساعت پاسخ‌گویی", ""]];
+const CONTACT = [["تلفن", "09197694055", v => "tel:" + v], ["تلگرام", "Amirali_saadatzade", v => "https://t.me/" + v], ["واتساپ", "", v => "https://wa.me/" + v], ["اینستاگرام", "", v => "https://instagram.com/" + v], ["آدرس", ""], ["ساعت پاسخ‌گویی", ""]];
 const ICONS = {wallet:"M17 7H5a1 1 0 0 1 0-2h11M4 6v12a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-2M16 13h.01", assets:"M5 19v-8M12 19V5M19 19v-6", support:"M4 5h16v11H9l-5 4Z", account:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21c1-5 15-5 16 0", admin:"M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6Z", out:"M10 5H5v14h5M14 8l4 4-4 4M18 12H9"};
 const TITLES = {wallet:"کیف پول آزمایشی", assets:"دارایی‌های من", support:"پشتیبانی و ارتباط", account:"حساب من", admin:"پنل مدیریت"};
 let page = "";
